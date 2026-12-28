@@ -4,22 +4,25 @@ A complete, fast, reliable, and explainable Brain-Computer Interface (BCI) proje
 
 ## Quick Start (3 Steps)
 
-### Step 1: Train on Google Colab Free GPU 
-1. Upload [`notebooks/ssvep_fb_dnn_colab.ipynb`](notebooks/ssvep_fb_dnn_colab.ipynb) to [Google Colab](https://colab.research.google.com/).
+### Step 1: Train on Google Colab Free GPU
+1. Upload [`notebooks/ssvep_fb_dnn_v2_high_acc_colab.ipynb`](notebooks/ssvep_fb_dnn_v2_high_acc_colab.ipynb) to [Google Colab](https://colab.research.google.com/). *(The earlier `1.0 s` single-stage baseline is also kept in [`notebooks/ssvep_fb_dnn_colab.ipynb`](notebooks/ssvep_fb_dnn_colab.ipynb).)*
 2. Select **`Runtime → Change runtime type → T4 GPU`**.
 3. Run all cells (`Runtime → Run all`).
-   - Downloads **Wang et al. (2017)** (35 subjects, 40 targets, 8,400 trials).
-   - Trains **`FB-DNN`** (Blocks 1–4 Train, Block 5 Val, Block 6 Unseen Test).
-   - Automatically downloads **`ssvep_fb_dnn_outputs.zip`**.
+   - Downloads **Wang et al. (2017)** via MOABB (34 subjects, 40 targets, 8,160 trials).
+   - Trains **`FB-DNN v2`** (`1.5 s` phase-aligned window, Stage-1 global + Stage-2 per-subject fine-tuning).
+   - Automatically downloads **`ssvep_fb_dnn_v2_outputs.zip`**.
 
 ### Step 2: Unzip Colab Outputs Locally
-Unzip `ssvep_fb_dnn_outputs.zip` directly into this project root so these files appear:
+Unzip `ssvep_fb_dnn_v2_outputs.zip` directly into this project root so these files appear:
 ```text
 checkpoints/fb_dnn_best.pt
+checkpoints/fb_dnn_stage1_best.pt
+checkpoints/subjects/fb_dnn_S01.pt .. fb_dnn_S10.pt
 data/results/metrics.json
 data/results/training_history.csv
 data/results/confusion_matrix.npy
 data/results/per_subject_acc.npy
+data/results/per_subject_stage1_acc.npy
 data/demo_cache/demo_trials.npz
 ```
 
@@ -34,7 +37,9 @@ streamlit run app/streamlit_app.py
 ## Project Structure
 ```text
 ├── configs/config.yaml                # Dataset, filter bands, split & model hyperparameters
-├── notebooks/ssvep_fb_dnn_colab.ipynb # Single self-contained Colab training notebook
+├── notebooks/
+│   ├── ssvep_fb_dnn_v2_high_acc_colab.ipynb # Primary Colab notebook (v2: 1.5 s, 2-stage fine-tuning)
+│   └── ssvep_fb_dnn_colab.ipynb             # Baseline Colab notebook (v1: 1.0 s, Stage-1 global)
 ├── src/
 │   ├── preprocess.py                  # 9 occipital channels, +0.14 s offset, 3-band Chebyshev filter bank
 │   ├── model.py                       # FB-DNN PyTorch architecture (Guney et al., 2022 inspired)
