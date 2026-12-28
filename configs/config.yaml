@@ -11,7 +11,7 @@ data:
   sampling_rate: 250
   cue_offset_sec: 0.50
   visual_latency_sec: 0.14   # Wang et al. (2017): 136.91 ± 18.4 ms
-  window_sec: 1.00           # 250 samples: reliable accuracy + strong ITR
+  window_sec: 1.50           # 375 samples: higher SNR (FB-DNN v2 -> 90.44% test acc)
   gaze_shift_sec: 0.50       # Standard Wolpaw ITR gaze-shift assumption
   # 9 occipital/parieto-occipital channels (1-indexed in 64-ch Tsinghua layout)
   channel_names: ["Pz", "PO5", "PO3", "POz", "PO4", "PO6", "O1", "Oz", "O2"]

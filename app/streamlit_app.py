@@ -59,18 +59,34 @@ def load_model_and_status(cfg: dict):
     return model, device, is_trained, ckpt_path
 
 
+@st.cache_resource
+def load_subject_model(cfg: dict, subj: int):
+    """Load Stage-2 fine-tuned checkpoint for `subj` if available."""
+    ckpt = ROOT_DIR / "checkpoints" / "subjects" / f"fb_dnn_S{subj:02d}.pt"
+    if not ckpt.exists():
+        return None
+    m = build_model_from_config(cfg)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    m.load_state_dict(torch.load(ckpt, map_location=device))
+    m.to(device)
+    m.eval()
+    return m
+
+
 @st.cache_data
 def load_results_and_cache(cfg: dict):
     metrics_path = ROOT_DIR / cfg["paths"]["metrics"]
     history_path = ROOT_DIR / cfg["paths"]["history"]
     cm_path = ROOT_DIR / cfg["paths"]["confusion_matrix"]
     ps_path = ROOT_DIR / cfg["paths"]["per_subject_acc"]
+    ps_s1_path = ROOT_DIR / "data" / "results" / "per_subject_stage1_acc.npy"
     cache_path = ROOT_DIR / cfg["paths"]["demo_cache"]
 
     metrics = json.loads(metrics_path.read_text(encoding="utf-8")) if metrics_path.exists() else None
     history = pd.read_csv(history_path) if history_path.exists() else None
     cm = np.load(cm_path) if cm_path.exists() else None
     per_subj = np.load(ps_path) if ps_path.exists() else None
+    per_subj_s1 = np.load(ps_s1_path) if ps_s1_path.exists() else None
     cache = None
     if cache_path.exists():
         raw = np.load(cache_path, allow_pickle=False)
@@ -82,7 +98,7 @@ def load_results_and_cache(cfg: dict):
             "channel_names": [str(c) for c in raw["channel_names"]],
             "fs": int(raw["fs"]),
         }
-    return metrics, history, cm, per_subj, cache
+    return metrics, history, cm, per_subj, per_subj_s1, cache
 
 
 # ---------------------------------------------------------------------------
@@ -170,7 +186,7 @@ def plot_channel_and_subband(ch_names: list[str], ch_rel: np.ndarray, global_ch:
 # ---------------------------------------------------------------------------
 cfg = get_config()
 model, device, is_trained, ckpt_path = load_model_and_status(cfg)
-metrics, history, cm, per_subj, cache = load_results_and_cache(cfg)
+metrics, history, cm, per_subj, per_subj_s1, cache = load_results_and_cache(cfg)
 target_freqs = get_freqs(cfg, metrics, cache)
 ch_names = cfg["data"]["channel_names"]
 fs = cfg["data"]["sampling_rate"]
@@ -215,11 +231,17 @@ if page == "1. Overview & Results":
     )
 
     if metrics is not None:
+        win_s = metrics.get("window_sec", 1.5)
+        shift_s = metrics.get("gaze_shift_sec", 0.5)
+        s1_delta = (
+            f"+{metrics['test_acc_pct'] - metrics['stage1_test_acc_pct']:.2f}% vs S1 ({metrics['stage1_test_acc_pct']:.2f}%)"
+            if "stage1_test_acc_pct" in metrics
+            else f"Val {metrics['best_val_acc_pct']:.2f}%"
+        )
         c1, c2, c3, c4 = st.columns(4)
-        c1.metric("Test Accuracy (Block 6)", f"{metrics['test_acc_pct']:.2f}%",
-                  f"Val {metrics['best_val_acc_pct']:.2f}%")
+        c1.metric("Test Accuracy (Block 6)", f"{metrics['test_acc_pct']:.2f}%", s1_delta)
         c2.metric("Macro-F1 Score", f"{metrics['test_macro_f1']:.4f}")
-        c3.metric("Wolpaw ITR (1.0 s + 0.5 s)", f"{metrics['test_itr_bits_per_min']:.1f} bits/min")
+        c3.metric(f"Wolpaw ITR ({win_s:.1f} s + {shift_s:.1f} s)", f"{metrics['test_itr_bits_per_min']:.1f} bits/min")
         c4.metric("Inference Latency", f"{metrics['latency_ms_per_trial']:.2f} ms/trial",
                   f"{metrics['num_params']:,} params")
     else:
@@ -272,12 +294,18 @@ if page == "1. Overview & Results":
             plt.close(fig)
 
     if per_subj is not None:
-        st.subheader("Per-Subject Test Accuracy (All 35 Subjects)")
-        fig, ax = plt.subplots(figsize=(10.5, 3.0))
+        st.subheader("Per-Subject Test Accuracy (All 34 Subjects)")
+        fig, ax = plt.subplots(figsize=(10.5, 3.2))
         subjs = np.arange(1, len(per_subj) + 1)
-        ax.bar(subjs, per_subj * 100, color="#4C78A8")
+        if per_subj_s1 is not None and len(per_subj_s1) == len(per_subj):
+            ax.bar(subjs - 0.2, per_subj_s1 * 100, width=0.4, color="#4C78A8",
+                   label=f"Stage 1 Global ({per_subj_s1.mean()*100:.2f}%)")
+            ax.bar(subjs + 0.2, per_subj * 100, width=0.4, color="#54A24B",
+                   label=f"Stage 2 Fine-Tuned ({per_subj.mean()*100:.2f}%)")
+        else:
+            ax.bar(subjs, per_subj * 100, color="#4C78A8", label=f"Mean: {per_subj.mean()*100:.2f}%")
         ax.axhline(float(per_subj.mean() * 100), color="#E45756", linestyle="--",
-                   label=f"Mean: {per_subj.mean()*100:.2f}%")
+                   label=f"Stage 2 Mean: {per_subj.mean()*100:.2f}%")
         ax.set_xticks(subjs)
         ax.set_xlabel("Subject ID")
         ax.set_ylabel("Accuracy (%)")
@@ -330,8 +358,15 @@ elif page == "2. Live Trial Classifier & XAI":
                                    window_sec=cfg["data"]["window_sec"], sos_filters=sos)
         data_source = f"Synthetic Preview (SNR={snr_db:.0f} dB)"
 
+    active_model = model
+    if cache is not None:
+        sm = load_subject_model(cfg, sel_subj)
+        if sm is not None:
+            active_model = sm
+            data_source += " | Stage-2 Fine-Tuned Model"
+
     t0 = time.perf_counter()
-    xai = explain_trial(model, trial_x, fs=fs, steps=ig_steps, device=device)
+    xai = explain_trial(active_model, trial_x, fs=fs, steps=ig_steps, device=device)
     latency_ms = (time.perf_counter() - t0) * 1000.0
 
     pred_cls = xai["predicted_class"]
@@ -461,9 +496,14 @@ elif page == "3. 40-Target SSVEP Speller":
                     trial_x = preprocess_trial(raw_syn, fs=fs, cue_offset_sec=0.0, visual_latency_sec=0.0,
                                                window_sec=cfg["data"]["window_sec"], sos_filters=sos)
 
+                sp_model = model
+                if sp_subj is not None:
+                    sm = load_subject_model(cfg, sp_subj)
+                    if sm is not None:
+                        sp_model = sm
                 with torch.no_grad():
                     xt = torch.tensor(trial_x, dtype=torch.float32, device=device).unsqueeze(0)
-                    probs = torch.softmax(model(xt), dim=-1).squeeze(0).cpu().numpy()
+                    probs = torch.softmax(sp_model(xt), dim=-1).squeeze(0).cpu().numpy()
                 pred_idx = int(np.argmax(probs))
                 pred_key = speller_keys[pred_idx]
 

@@ -44,15 +44,16 @@ streamlit run app/streamlit_app.py
 └── requirements.txt
 ```
 
-## Verified Results (Unseen Block 6 — 34 Subjects, 40 Targets, 1.0 s Window)
-| Metric | Value |
-| :--- | :--- |
-| **Test Accuracy** | **76.84%** *(Val: 76.76%)* |
-| **Demo Cache Accuracy (S01–S10)** | **85.25%** |
-| **Macro-F1 Score** | **0.7673** |
-| **Wolpaw ITR (1.0 s + 0.5 s shift)** | **132.68 bits/min** |
-| **Inference Latency** | **0.044 ms / trial** |
-| **Learned Sub-Band Weights** | `[0.658, 0.231, 0.111]` *(decaying $f_0 \to 2f_0 \to 3f_0$ harmonics)* |
+## Verified Results (Unseen Block 6 — 34 Subjects, 40 Targets)
+| Version | Window | Training | Test Accuracy | Macro-F1 | Wolpaw ITR |
+| :--- | :---: | :--- | :---: | :---: | :---: |
+| **`FB-DNN v1`** | `1.0 s` | Stage-1 Global | `76.84%` *(Val: 76.76%)* | `0.7673` | **`132.68 bits/min`** |
+| **`FB-DNN v2` Stage 1** | `1.5 s` | Global (Phase-Aligned) | **`86.25%`** *(Val: 86.84%)* | — | `120.53 bits/min` |
+| **`FB-DNN v2` Stage 2** | `1.5 s` | **+ Per-Subject Fine-Tuning** | **`90.44%`** | **`0.9042`** | **`130.86 bits/min`** |
+
+- **Inference Latency:** `~0.05 ms / trial`
+- **Learned Sub-Band Weights (`v2`):** `[0.6634, 0.2410, 0.0957]` *(decaying $f_0 \to 2f_0 \to 3f_0$ harmonics)*
+- **Per-Subject Std (`v2`):** `14.20%` (down from `20.63%` in `v1`)
 
 ## Key References
 - **Wang, Y. et al. (2017).** *A Benchmark Dataset for SSVEP-Based Brain-Computer Interfaces.* IEEE TNSRE.
