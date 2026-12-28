@@ -4,7 +4,7 @@ Provides pure-PyTorch Integrated Gradients mapped to:
 1. Spectral Relevance (frequency bins in Hz vs. raw PSD — confirms f0, 2f0, 3f0)
 2. Occipital Channel Relevance (9 electrodes: Pz, PO5, PO3, POz, PO4, PO6, O1, Oz, O2)
 3. Sub-band Contribution (learned model weights + input attribution share)
-4. Temporal Saliency (attribution envelope over the 1.0 s EEG window)
+4. Temporal Saliency (attribution envelope over the EEG window)
 """
 
 from __future__ import annotations

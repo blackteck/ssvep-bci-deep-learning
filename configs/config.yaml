@@ -5,7 +5,7 @@ project:
   seed: 42
 
 data:
-  num_subjects: 35
+  num_subjects: 34           # 34 subjects available via MOABB Wang2016
   num_blocks: 6
   num_classes: 40
   sampling_rate: 250
@@ -70,9 +70,9 @@ data:
     - "<-"
 
 split:
-  train_blocks: [0, 1, 2, 3]  # Blocks 1-4 (5,600 trials)
-  val_blocks: [4]             # Block 5 (1,400 trials)
-  test_blocks: [5]            # Block 6 (1,400 unseen trials)
+  train_blocks: [0, 1, 2, 3]  # Blocks 1-4 (5,440 trials)
+  val_blocks: [4]             # Block 5 (1,360 trials)
+  test_blocks: [5]            # Block 6 (1,360 unseen trials)
 
 model:
   num_subbands: 3

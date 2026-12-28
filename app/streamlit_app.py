@@ -213,7 +213,7 @@ elif is_trained:
     st.sidebar.warning("Model loaded, but `demo_trials.npz` missing (using synthetic trials).")
 else:
     st.sidebar.info(
-        "**Preview Mode** — unzip `ssvep_fb_dnn_outputs.zip` from Colab into the project "
+        "**Preview Mode** — unzip `ssvep_fb_dnn_v2_outputs.zip` from Colab into the project "
         "root to load trained weights & real EEG trials."
     )
 st.sidebar.caption(f"Device: `{device}` | Params: `{model.count_parameters():,}`")
@@ -247,12 +247,12 @@ if page == "1. Overview & Results":
     else:
         c1, c2, c3, c4 = st.columns(4)
         c1.metric("Classes / Targets", "40 (8.0–15.8 Hz)")
-        c2.metric("Subjects", "35 (Wang 2017)")
-        c3.metric("Window / Offset", "1.0 s (+0.14 s)")
+        c2.metric("Subjects", f"{cfg['data']['num_subjects']} (Wang 2017)")
+        c3.metric("Window / Offset", f"{cfg['data']['window_sec']:.1f} s (+{cfg['data']['visual_latency_sec']:.2f} s)")
         c4.metric("Trainable Params", f"{model.count_parameters():,}")
         st.info(
-            "Run `notebooks/ssvep_fb_dnn_colab.ipynb` in Google Colab (T4 GPU, ~5 min), "
-            "then unzip `ssvep_fb_dnn_outputs.zip` here to populate real training metrics, "
+            "Run `notebooks/ssvep_fb_dnn_v2_high_acc_colab.ipynb` in Google Colab (T4 GPU), "
+            "then unzip `ssvep_fb_dnn_v2_outputs.zip` here to populate real training metrics, "
             "curves, and the confusion matrix."
         )
 
@@ -322,7 +322,7 @@ if page == "1. Overview & Results":
 # ---------------------------------------------------------------------------
 elif page == "2. Live Trial Classifier & XAI":
     st.title("Live Trial Classifier & Explainability (XAI)")
-    st.markdown("Inspect how **`FB-DNN`** classifies a single 1.0 s EEG trial and verify it focuses on the **correct stimulus frequency ($f_0, 2f_0, 3f_0$)** and **occipital cortex**.")
+    st.markdown(f"Inspect how **`FB-DNN`** classifies a single {cfg['data']['window_sec']:.1f} s EEG trial and verify it focuses on the **correct stimulus frequency ($f_0, 2f_0, 3f_0$)** and **occipital cortex**.")
 
     col_ctrl1, col_ctrl2, col_ctrl3 = st.columns([1.2, 1.4, 1.0])
     if cache is not None:
@@ -402,7 +402,7 @@ elif page == "2. Live Trial Classifier & XAI":
     axes[0].grid(alpha=0.25)
     axes[1].fill_between(t_axis, 0, xai["time_saliency"], color="#E45756", alpha=0.4)
     axes[1].plot(t_axis, xai["time_saliency"], color="#E45756", linewidth=1.4)
-    axes[1].set_xlabel("Time inside 1.0 s window (s)")
+    axes[1].set_xlabel(f"Time inside {cfg['data']['window_sec']:.1f} s window (s)")
     axes[1].set_ylabel("Saliency")
     axes[1].grid(alpha=0.25)
     fig.tight_layout()
@@ -428,7 +428,7 @@ elif page == "3. 40-Target SSVEP Speller":
     st.title("Interactive 40-Target SSVEP Speller")
     st.markdown(
         "Click any key below to simulate gazing at that target frequency. The app replays a "
-        "**1.0 s EEG trial** for that key, classifies it with **`FB-DNN`**, and types the predicted character."
+        f"**{cfg['data']['window_sec']:.1f} s EEG trial** for that key, classifies it with **`FB-DNN`**, and types the predicted character."
     )
 
     if "typed_text" not in st.session_state:
