@@ -1,0 +1,103 @@
+project:
+  name: "Explainable Deep Learning SSVEP-BCI (FB-DNN)"
+  dataset: "Wang et al. (2017) - Tsinghua 40-Class SSVEP Benchmark"
+  model: "FB-DNN (Guney et al., 2022 inspired)"
+  seed: 42
+
+data:
+  num_subjects: 35
+  num_blocks: 6
+  num_classes: 40
+  sampling_rate: 250
+  cue_offset_sec: 0.50
+  visual_latency_sec: 0.14   # Wang et al. (2017): 136.91 ± 18.4 ms
+  window_sec: 1.00           # 250 samples: reliable accuracy + strong ITR
+  gaze_shift_sec: 0.50       # Standard Wolpaw ITR gaze-shift assumption
+  # 9 occipital/parieto-occipital channels (1-indexed in 64-ch Tsinghua layout)
+  channel_names: ["Pz", "PO5", "PO3", "POz", "PO4", "PO6", "O1", "Oz", "O2"]
+  channel_indices_0based: [47, 53, 54, 55, 56, 57, 60, 61, 62]
+  # 3 harmonic Chebyshev Type-I zero-phase bandpass sub-bands (Hz)
+  subbands:
+    - [6.0, 50.0]            # Band 1: fundamental f0 + harmonics
+    - [14.0, 50.0]           # Band 2: 2f0+ (suppresses drift/alpha)
+    - [22.0, 50.0]           # Band 3: 3f0+ (higher harmonics)
+  filter_order: 4
+  filter_ripple_db: 0.5
+  # Frequencies: 8.0 Hz to 15.8 Hz in 0.2 Hz steps (40 targets)
+  freq_start: 8.0
+  freq_step: 0.2
+  # Standard Wang2017 5x8 speller keyboard layout (row-major: 40 characters)
+  speller_keys:
+    - "A"
+    - "B"
+    - "C"
+    - "D"
+    - "E"
+    - "F"
+    - "G"
+    - "H"
+    - "I"
+    - "J"
+    - "K"
+    - "L"
+    - "M"
+    - "N"
+    - "O"
+    - "P"
+    - "Q"
+    - "R"
+    - "S"
+    - "T"
+    - "U"
+    - "V"
+    - "W"
+    - "X"
+    - "Y"
+    - "Z"
+    - "0"
+    - "1"
+    - "2"
+    - "3"
+    - "4"
+    - "5"
+    - "6"
+    - "7"
+    - "8"
+    - "9"
+    - " "
+    - ","
+    - "."
+    - "<-"
+
+split:
+  train_blocks: [0, 1, 2, 3]  # Blocks 1-4 (5,600 trials)
+  val_blocks: [4]             # Block 5 (1,400 trials)
+  test_blocks: [5]            # Block 6 (1,400 unseen trials)
+
+model:
+  num_subbands: 3
+  num_channels: 9
+  num_classes: 40
+  spatial_filters: 120        # Learned occipital spatial projections
+  temporal_filters: 120       # FIR-like frequency-selective filters
+  temporal_kernel: 10         # Covers ~40 ms at 250 Hz (after stride-2 downsample)
+  dropout_1: 0.1
+  dropout_2: 0.1
+  dropout_fc: 0.5
+
+training:
+  epochs: 60
+  batch_size: 64
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  patience: 15
+  label_smoothing: 0.05
+  device: "auto"
+
+paths:
+  checkpoint: "checkpoints/fb_dnn_best.pt"
+  demo_cache: "data/demo_cache/demo_trials.npz"
+  metrics: "data/results/metrics.json"
+  history: "data/results/training_history.csv"
+  confusion_matrix: "data/results/confusion_matrix.npy"
+  per_subject_acc: "data/results/per_subject_acc.npy"
